@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDCA PWA Tracker</title>
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#3498db">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;700&display=swap');
+        :root {
+            --primary-color: #3498db; --secondary-color: #2c3e50;
+            --success-color: #28a745; --light-grey: #f4f7f9;
+            --dark-grey: #555; --border-color: #e0e0e0;
+        }
+        body {
+            font-family: 'Sarabun', sans-serif; background-color: var(--light-grey);
+            margin: 0; padding: 20px;
+        }
+        .container {
+            max-width: 1000px; margin: auto; background-color: #ffffff;
+            padding: 30px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        header {
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px solid var(--border-color); padding-bottom: 20px; margin-bottom: 20px;
+        }
+        nav { margin-bottom: 20px; text-align: center; }
+        nav .btn { margin: 0 5px; }
+        .btn {
+            padding: 10px 20px; border: none; border-radius: 5px; font-size: 1em;
+            font-family: 'Sarabun', sans-serif; cursor: pointer; transition: all 0.3s ease;
+        }
+        .btn-nav { background-color: #ecf0f1; color: var(--secondary-color); border: 1px solid #bdc3c7; }
+        .btn-nav.active { background-color: var(--primary-color); color: white; border-color: var(--primary-color); }
+        .btn-primary { background-color: var(--primary-color); color: white; }
+        .btn-success { background-color: var(--success-color); color: white; }
+        .btn-danger { background-color: #e74c3c; color: white; }
+        .btn-secondary { background-color: #6c757d; color: white; }
+
+        .view { display: none; }
+        .view.active { display: block; }
+        
+        #dashboard-view table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        #dashboard-view th, #dashboard-view td { padding: 12px; text-align: left; border-bottom: 1px solid var(--border-color); }
+        #dashboard-view th { background-color: #f8f9fa; }
+        
+        .pdca-section {
+            border: 1px solid var(--border-color); border-radius: 8px;
+            padding: 20px; margin-bottom: 25px;
+        }
+        .pdca-section h2 { font-size: 1.4em; color: var(--primary-color); margin-top: 0; }
+        .form-group { margin-bottom: 20px; }
+        .form-group label { display: block; font-weight: 500; margin-bottom: 8px; }
+        .form-group input, .form-group select, .form-group textarea {
+            width: 100%; padding: 12px; border: 1px solid #ced4da;
+            border-radius: 5px; box-sizing: border-box; font-size: 1em;
+        }
+        textarea { resize: vertical; min-height: 80px; }
+        .button-container { text-align: right; margin-top: 20px; }
+
+        #calendar-view { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+        .calendar-day { border: 1px solid var(--border-color); min-height: 120px; padding: 5px; }
+        .calendar-day h4 { margin: 0 0 5px 0; text-align: right; color: var(--dark-grey); }
+        .calendar-header { text-align: center; font-weight: bold; padding: 10px; background: #f8f9fa; }
+        .project-bar {
+            font-size: 0.8em; padding: 3px 5px; margin-top: 3px;
+            border-radius: 3px; color: white; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+
+        #map-view { position: relative; min-height: 500px; border: 1px solid #ccc; overflow: auto; }
+        .map-node {
+            position: absolute; padding: 10px 15px; border-radius: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2); color: white; text-align: center;
+        }
+        
+        #loader {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255,255,255,0.8); z-index: 9999;
+            display: flex; justify-content: center; align-items: center; font-size: 1.5em;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="loader">กำลังโหลดข้อมูล...</div>
+
+    <div class="container">
+        <header><h1>PDCA PWA Tracker</h1></header>
+
+        <nav>
+            <button class="btn btn-nav active" data-view="dashboard-view">Dashboard</button>
+            <button class="btn btn-nav" data-view="calendar-view">ปฏิทินโครงการ</button>
+            <button class="btn btn-nav" data-view="map-view">แผนผังโครงการ</button>
+        </nav>
+
+        <!-- DASHBOARD VIEW -->
+        <div id="dashboard-view" class="view active">
+            <button id="show-form-btn" class="btn btn-primary">+ สร้าง PDCA ใหม่</button>
+            <table id="task-table">
+                <thead><tr><th>ชื่อโครงการ</th><th>ผู้รับผิดชอบ</th><th>สถานะ</th><th>ดำเนินการ</th></tr></thead>
+                <tbody></tbody>
+            </table>
+        </div>
+
+        <!-- CALENDAR VIEW -->
+        <div id="calendar-view-container" class="view">
+            <h3>ปฏิทินโครงการ (เดือนปัจจุบัน)</h3>
+            <div id="calendar-view"></div>
+        </div>
+
+        <!-- MAP VIEW -->
+        <div id="map-view-container" class="view">
+             <h3>แผนผังความเชื่อมโยงโครงการ</h3>
+            <div id="map-view"></div>
+        </div>
+
+        <!-- FORM VIEW -->
+        <div id="form-view" class="view">
+            <h2 id="form-title">สร้างบันทึก PDCA ใหม่</h2>
+            <form id="pdca-form">
+                <input type="hidden" id="row-index">
+                <div class="form-group"><label for="project-name">ชื่อโครงการ</label><input type="text" id="project-name" required></div>
+                <div class="form-group"><label for="employee-name">ชื่อผู้ปฏิบัติงาน</label><input type="text" id="employee-name" required placeholder="กรอกชื่อผู้ปฏิบัติงาน..."></div>
+                <div class="form-group">
+                    <label for="status">สถานะ</label>
+                    <select id="status" required>
+                        <option value="">-- เลือกสถานะ --</option>
+                        <option value="ยังไม่เริ่ม">ยังไม่เริ่ม</option>
+                        <option value="กำลังดำเนินงาน">กำลังดำเนินงาน</option>
+                        <option value="สำเร็จ">สำเร็จ</option>
+                        <option value="อยู่ระหว่างแก้ไข">อยู่ระหว่างแก้ไข</option>
+                    </select>
+                </div>
+                
+                <section class="pdca-section">
+                    <h2>(P) Plan</h2>
+                    <div class="form-group"><label>ระยะเวลาโครงการ</label><div style="display: flex; gap: 10px;"><input type="date" id="start-date" style="width: 50%;"><input type="date" id="end-date" style="width: 50%;"></div></div>
+                    <div class="form-group"><label for="plan-goals">กำหนดเป้าหมาย (หลัก/รอง)</label><textarea id="plan-goals"></textarea></div>
+                    <div class="form-group"><label for="plan-methods">กำหนดวิธีการดำเนินงาน</label><textarea id="plan-methods"></textarea></div>
+                    <div class="form-group"><label for="plan-kpis">กำหนดตัวชี้วัดความสำเร็จ (KPIs)</label><textarea id="plan-kpis"></textarea></div>
+                </section>
+
+                <section class="pdca-section">
+                    <h2>(D) Do</h2>
+                    <div class="form-group"><label for="do-todolist">List สิ่งที่ต้องทำ</label><textarea id="do-todolist"></textarea></div>
+                    <div class="form-group"><label for="do-log">บันทึกข้อมูล (แนบ Link ถ้ามี)</label><input type="text" id="do-log" placeholder="https://..."></div>
+                </section>
+
+                <section class="pdca-section">
+                    <h2>(C) Check</h2>
+                    <div class="form-group"><label for="check-results">ผลลัพธ์ที่ได้</label><textarea id="check-results"></textarea></div>
+                    <div class="form-group"><label for="check-analysis">วิเคราะห์ปัญหา</label><textarea id="check-analysis"></textarea></div>
+                </section>
+
+                <section class="pdca-section">
+                    <h2>(A) Act</h2>
+                    <div class="form-group"><label for="act-summary">การสรุปผลลัพธ์</label><textarea id="act-summary"></textarea></div>
+                    <div class="form-group"><label for="act-solution">แนวทางแก้ปัญหา</label><textarea id="act-solution"></textarea></div>
+                    <div class="form-group"><label for="act-next">สิ่งที่จะดำเนินการต่อไป</label><textarea id="act-next"></textarea></div>
+                </section>
+                
+                <div class="form-group"><label for="linked-projects">โครงการที่เชื่อมโยง</label><select id="linked-projects" multiple></select></div>
+
+                <div class="button-container">
+                    <button type="button" id="back-to-dashboard-btn" class="btn btn-secondary">ยกเลิก</button>
+                    <button type="submit" class="btn btn-success">บันทึกข้อมูล</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // *** หมายเหตุ: โค้ดส่วนนี้ไม่ได้เชื่อมต่อกับ Google Sheet จริง ***
+        // *** ข้อมูลจะถูกบันทึกไว้ในเบราว์เซอร์ของคุณเท่านั้น (localStorage) ***
+        const SCRIPT_URL = ''; // ปล่อยว่างไว้สำหรับการทำงานแบบ Local
+
+        if ('serviceWorker' in navigator && (window.location.protocol === 'https:' || window.location.hostname === 'localhost')) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('Service Worker registered.', reg))
+                    .catch(err => console.error('SW registration failed: ', err));
+            });
+        }
+
+        const app = {
+            data: { tasks: [] },
+            currentView: 'dashboard-view',
+            staffColors: {},
+            
+            init() {
+                this.data.tasks = JSON.parse(localStorage.getItem('pdcaTasks_local_v4')) || [];
+                this.attachEventListeners();
+                this.fetchInitialData();
+            },
+
+            showLoader(show) { document.getElementById('loader').style.display = show ? 'flex' : 'none'; },
+
+            fetchInitialData() {
+                this.showLoader(true);
+                // จำลองการโหลดข้อมูล
+                setTimeout(() => {
+                    this.generateStaffColors();
+                    this.render();
+                    this.showLoader(false);
+                }, 500);
+            },
+
+            generateStaffColors() {
+                const colors = ['#e74c3c', '#3498db', '#2ecc71', '#f1c40f', '#9b59b6', '#1abc9c', '#e67e22'];
+                const uniqueStaff = [...new Set(this.data.tasks.map(task => task.employeeName).filter(Boolean))];
+                uniqueStaff.forEach((name, index) => {
+                    this.staffColors[name] = colors[index % colors.length];
+                });
+            },
+
+            render() {
+                document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+                document.getElementById(this.currentView.replace('-container', '')).classList.add('active');
+                document.querySelectorAll('.btn-nav').forEach(b => b.classList.toggle('active', b.dataset.view === this.currentView));
+                
+                const viewRenderers = {
+                    'dashboard-view': this.renderDashboard, 'calendar-view-container': this.renderCalendar,
+                    'map-view-container': this.renderMap, 'form-view': this.populateFormDropdowns
+                };
+                (viewRenderers[this.currentView] || (() => {})) .call(this);
+            },
+
+            renderDashboard() {
+                const tableBody = document.querySelector('#task-table tbody');
+                tableBody.innerHTML = '';
+                this.data.tasks.forEach(task => {
+                    const row = document.createElement('tr');
+                    const staffColor = this.staffColors[task.employeeName] || '#7f8c8d';
+                    row.innerHTML = `
+                        <td>${task.projectName}</td>
+                        <td><span style="color:${staffColor}; font-weight:bold;">${task.employeeName}</span></td>
+                        <td>${task.status}</td>
+                        <td><button class="btn btn-primary" onclick="app.editTask('${task.rowIndex}')">แก้ไข</button></td>`;
+                    tableBody.appendChild(row);
+                });
+            },
+
+            renderCalendar() {
+                const calendarEl = document.getElementById('calendar-view');
+                calendarEl.innerHTML = '';
+                ['อา', 'จ', 'อ', 'พ', 'พฤ', 'ศ', 'ส'].forEach(day => calendarEl.innerHTML += `<div class="calendar-header">${day}</div>`);
+                const now = new Date();
+                const firstDay = new Date(now.getFullYear(), now.getMonth(), 1);
+                const lastDay = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                for (let i = 0; i < firstDay.getDay(); i++) calendarEl.innerHTML += `<div></div>`;
+                for (let i = 1; i <= lastDay.getDate(); i++) {
+                    const dayEl = document.createElement('div');
+                    dayEl.className = 'calendar-day';
+                    dayEl.innerHTML = `<h4>${i}</h4>`;
+                    const currentDate = new Date(now.getFullYear(), now.getMonth(), i);
+                    this.data.tasks.forEach(task => {
+                        if (task.startDate && task.endDate) {
+                            const startDate = new Date(task.startDate);
+                            const endDate = new Date(task.endDate);
+                            if (currentDate >= startDate && currentDate <= endDate) {
+                                const bar = document.createElement('div');
+                                bar.className = 'project-bar';
+                                bar.textContent = task.projectName;
+                                bar.style.backgroundColor = this.staffColors[task.employeeName] || '#7f8c8d';
+                                dayEl.appendChild(bar);
+                            }
+                        }
+                    });
+                    calendarEl.appendChild(dayEl);
+                }
+            },
+
+            renderMap() {
+                const mapEl = document.getElementById('map-view');
+                mapEl.innerHTML = '';
+                const positions = {};
+                const width = mapEl.clientWidth, height = mapEl.clientHeight || 500;
+                this.data.tasks.forEach((task, index) => {
+                    const node = document.createElement('div');
+                    node.className = 'map-node';
+                    node.textContent = task.projectName;
+                    node.style.backgroundColor = this.staffColors[task.employeeName] || '#7f8c8d';
+                    const angle = (index / this.data.tasks.length) * 2 * Math.PI;
+                    const x = width / 2 + (width/3) * Math.cos(angle) - 50;
+                    const y = height / 2 + (height/3) * Math.sin(angle) - 20;
+                    node.style.left = `${x}px`; node.style.top = `${y}px`;
+                    positions[task.rowIndex] = { x: x + 75, y: y + 20 };
+                    mapEl.appendChild(node);
+                });
+            },
+
+            attachEventListeners() {
+                document.querySelectorAll('.btn-nav').forEach(btn => btn.addEventListener('click', () => { this.currentView = btn.dataset.view; this.render(); }));
+                document.getElementById('show-form-btn').addEventListener('click', () => this.showForm());
+                document.getElementById('back-to-dashboard-btn').addEventListener('click', () => this.showDashboard());
+                document.getElementById('pdca-form').addEventListener('submit', (e) => { e.preventDefault(); this.saveTask(); });
+            },
+            
+            showForm(isEdit = false) {
+                this.currentView = 'form-view';
+                document.getElementById('form-title').textContent = isEdit ? 'แก้ไข PDCA' : 'สร้าง PDCA ใหม่';
+                if (!isEdit) {
+                    document.getElementById('pdca-form').reset();
+                    document.getElementById('row-index').value = '';
+                }
+                this.render();
+            },
+
+            showDashboard() { this.currentView = 'dashboard-view'; this.render(); },
+
+            populateFormDropdowns() {
+                const linkedSelect = document.getElementById('linked-projects');
+                const populate = (select, data, placeholder) => {
+                    const currentValue = select.value;
+                    select.innerHTML = `<option value="">-- ${placeholder} --</option>`;
+                    data.forEach(item => select.innerHTML += `<option value="${item}">${item}</option>`);
+                    select.value = currentValue;
+                };
+                populate(linkedSelect, this.data.tasks.map(t => t.projectName), 'เลือกโครงการ');
+            },
+            
+            editTask(rowIndex) {
+                const task = this.data.tasks.find(t => t.rowIndex == rowIndex);
+                if (!task) return;
+                this.showForm(true);
+                
+                const formIds = ['rowIndex', 'projectName', 'employeeName', 'status', 'startDate', 'endDate', 'planGoals', 'planMethods', 'planKpis', 'doTodolist', 'doLog', 'checkResults', 'checkAnalysis', 'actSummary', 'actSolution', 'actNext'];
+                formIds.forEach(id => {
+                    const key = id.replace(/-[a-z]/g, g => g[1].toUpperCase());
+                    if(document.getElementById(id) && task[key] !== undefined) {
+                        document.getElementById(id).value = task[key];
+                    }
+                });
+
+                const linkedSelect = document.getElementById('linked-projects');
+                const linkedProjects = task.linkedProjects ? task.linkedProjects.split(',') : [];
+                Array.from(linkedSelect.options).forEach(option => {
+                    option.selected = linkedProjects.includes(option.text);
+                });
+            },
+
+            saveTask() {
+                this.showLoader(true);
+                const formIds = ['rowIndex', 'projectName', 'employeeName', 'status', 'startDate', 'endDate', 'planGoals', 'planMethods', 'planKpis', 'doTodolist', 'doLog', 'checkResults', 'checkAnalysis', 'actSummary', 'actSolution', 'actNext'];
+                const taskData = {};
+                formIds.forEach(id => {
+                    const key = id.replace(/-[a-z]/g, g => g[1].toUpperCase());
+                    taskData[key] = document.getElementById(id) ? document.getElementById(id).value : '';
+                });
+                
+                const linkedOptions = document.getElementById('linked-projects').selectedOptions;
+                taskData.linkedProjects = Array.from(linkedOptions).map(opt => opt.text).join(',');
+
+                // Local Storage Logic
+                if (taskData.rowIndex) { // Update
+                    const index = this.data.tasks.findIndex(t => t.rowIndex == taskData.rowIndex);
+                    this.data.tasks[index] = taskData;
+                } else { // Create
+                    taskData.rowIndex = 'local_' + Date.now(); // Create a unique local ID
+                    this.data.tasks.push(taskData);
+                }
+                localStorage.setItem('pdcaTasks_local_v4', JSON.stringify(this.data.tasks));
+                
+                alert('บันทึกข้อมูลสำเร็จ!');
+                this.showDashboard();
+                this.fetchInitialData();
+            }
+        };
+
+        app.init();
+    </script>
+
+    <!-- 
+    =================================================
+    MANIFEST FILE (save as manifest.json)
+    =================================================
+    {
+        "name": "PDCA PWA Tracker",
+        "short_name": "PDCA App",
+        "start_url": ".",
+        "display": "standalone",
+        "background_color": "#ffffff",
+        "theme_color": "#3498db",
+        "description": "A simple PDCA tracker PWA.",
+        "icons": [
+            {
+                "src": "https://placehold.co/192x192/3498db/ffffff?text=PDCA",
+                "sizes": "192x192",
+                "type": "image/png"
+            },
+            {
+                "src": "https://placehold.co/512x512/3498db/ffffff?text=PDCA",
+                "sizes": "512x512",
+                "type": "image/png"
+            }
+        ]
+    }
+    =================================================
+    -->
+
+    <!-- 
+    =================================================
+    SERVICE WORKER FILE (save as sw.js)
+    =================================================
+    const CACHE_NAME = 'pdca-app-cache-v1';
+    const urlsToCache = [
+        '/',
+        './index.html',
+        'https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;700&display=swap'
+    ];
+
+    self.addEventListener('install', event => {
+        event.waitUntil(
+            caches.open(CACHE_NAME)
+                .then(cache => {
+                    console.log('Opened cache');
+                    return cache.addAll(urlsToCache);
+                })
+        );
+    });
+
+    self.addEventListener('fetch', event => {
+        event.respondWith(
+            caches.match(event.request)
+                .then(response => {
+                    if (response) {
+                        return response;
+                    }
+                    return fetch(event.request);
+                })
+        );
+    });
+    =================================================
+    -->
+</body>
+</html>
